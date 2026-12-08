@@ -1,0 +1,1069 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ff6d01">
+<meta name="robots" content="noindex,nofollow">
+<title>HAITECH 收据箱</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@500;700&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<style>
+html,body{margin:0;padding:0}img{max-width:100%}[hidden]{display:none!important}
+/* Layout: one narrow column like a chat thread; sent receipts stack as bubbles, the send bar sits at the bottom. */
+:root {
+  --bg: #fbf8f5;
+  --surface: #ffffff;
+  --fg: #2a2420;
+  --muted: #7d726a;
+  --line: #ece4dc;
+  --accent: #ff6d01;       /* HAITECH sheet header orange */
+  --accent-ink: #ffffff;
+  --club: #c9daf8;         /* sheet: Club rows */
+  --camp: #fff2cc;         /* sheet: Camp rows */
+  --chip-ink: #2a2420;
+  --ok: #2f8a4c;
+  --bad: #c0392b;
+  --font-display: "Comfortaa", "Noto Sans SC", system-ui, sans-serif;
+  --font-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1b1714; --surface: #26201c; --fg: #f3ece6; --muted: #a99d93; --line: #3a322c;
+    --accent: #ff8a33; --accent-ink: #1b1714; --club: #34445f; --camp: #4d4228; --chip-ink: #f3ece6;
+    --ok: #6fcf8e; --bad: #ff7b6b; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1b1714; --surface: #26201c; --fg: #f3ece6; --muted: #a99d93; --line: #3a322c;
+  --accent: #ff8a33; --accent-ink: #1b1714; --club: #34445f; --camp: #4d4228; --chip-ink: #f3ece6;
+  --ok: #6fcf8e; --bad: #ff7b6b; color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.5;
+}
+.wrap {
+  max-width: 560px; margin: 0 auto; min-height: 100%;
+  display: flex; flex-direction: column; gap: 16px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 16px;
+}
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+h1 { font-family: var(--font-display); font-weight: 700; font-size: 22px; margin: 0; letter-spacing: .01em; }
+h1 span { color: var(--accent); }
+.sub { color: var(--muted); font-size: 13px; margin: 0; }
+
+.auth { border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; align-items: center; text-align: center; }
+.auth p { margin: 0; font-size: 14px; color: var(--muted); }
+.auth .who { color: var(--fg); font-weight: 700; }
+.auth button.link { font: inherit; font-size: 12px; color: var(--muted); background: none; border: 0; text-decoration: underline; cursor: pointer; }
+.notice {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 12px;
+  padding: 12px 14px; font-size: 14px; color: var(--muted);
+}
+.notice strong { color: var(--fg); }
+
+.thread { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.empty { color: var(--muted); font-size: 14px; text-align: center; padding: 28px 8px; }
+.bubble {
+  align-self: flex-end; max-width: 88%;
+  display: flex; gap: 10px; align-items: center;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 16px 16px 4px 16px;
+  padding: 8px 12px 8px 8px; min-width: 0;
+}
+.bubble img, .bubble .doc {
+  width: 52px; height: 52px; border-radius: 10px; object-fit: cover; flex: none;
+  background: var(--bg); display: grid; place-items: center; font-size: 12px; color: var(--muted);
+}
+.bubble .meta { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bubble .name { font-size: 14px; overflow-wrap: anywhere; }
+.bubble .state { font-size: 12px; color: var(--muted); }
+.bubble .state.ok { color: var(--ok); }
+.bubble .state.bad { color: var(--bad); }
+.tag { display: inline-block; font-size: 11px; padding: 0 7px; border-radius: 99px; margin-right: 4px; color: var(--chip-ink); background: var(--line); }
+.tag.club { background: var(--club); }
+.tag.camp { background: var(--camp); }
+
+.composer {
+  position: sticky; bottom: 0; background: var(--bg);
+  display: flex; flex-direction: column; gap: 10px;
+  padding-block: 10px calc(4px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--line);
+}
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip {
+  font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--fg);
+  border-radius: 99px; padding: 6px 14px; cursor: pointer;
+}
+.chip[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 700; }
+.chip.club[aria-pressed="true"] { background: var(--club); color: var(--chip-ink); }
+.chip.camp[aria-pressed="true"] { background: var(--camp); color: var(--chip-ink); }
+.row { display: flex; gap: 8px; }
+#note {
+  flex: 1; min-width: 0; font: inherit; font-size: 15px; color: var(--fg);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px;
+}
+.mic {
+  flex: none; width: 64px; font-size: 28px; border-radius: 12px; cursor: pointer;
+  border: 2px solid var(--accent); background: var(--surface); color: var(--fg);
+}
+.mic.listening { background: var(--accent); color: var(--accent-ink); }
+@media (prefers-reduced-motion: no-preference) { .mic.listening { animation: pulse 1s ease-in-out infinite; } }
+@keyframes pulse { 50% { transform: scale(1.06); } }
+.voice-status { margin: 0; font-size: 13px; color: var(--muted); }
+.voice-status.warn { color: var(--bad); }
+.voice-status.ok { color: var(--ok); }
+.send {
+  font-family: var(--font-display); font-weight: 700; font-size: 18px;
+  background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 14px;
+  padding: 16px; cursor: pointer; width: 100%;
+}
+.send:disabled { opacity: .5; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.hint { font-size: 12px; color: var(--muted); text-align: center; margin: 0; }
+.toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; }
+.toggle label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.toggle input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+@media (prefers-reduced-motion: no-preference) { .bubble { animation: pop .18s ease-out; } }
+@keyframes pop { from { transform: translateY(4px); opacity: .6; } to { transform: none; opacity: 1; } }
+
+.thumb-btn { flex: none; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: 10px; position: relative; }
+.thumb-btn::after { content: "🔍"; position: absolute; right: -4px; bottom: -4px; font-size: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 99px; width: 20px; height: 20px; display: grid; place-items: center; }
+.history-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); }
+.history-head button { font: inherit; font-size: 12px; color: var(--muted); background: none; border: 0; text-decoration: underline; cursor: pointer; }
+.viewer {
+  position: fixed; inset: 0; z-index: 50; background: rgba(10,8,6,.92);
+  display: flex; flex-direction: column;
+  padding: env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
+}
+.viewer-bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; color: #fff; }
+.viewer-bar .vt { flex: 1; min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viewer-bar button { font: inherit; font-size: 14px; color: #fff; background: rgba(255,255,255,.14); border: 0; border-radius: 99px; padding: 6px 14px; cursor: pointer; }
+.viewer-body { flex: 1; overflow: auto; display: grid; place-items: center; padding: 8px; -webkit-overflow-scrolling: touch; }
+.viewer-body img { max-width: 100%; max-height: 100%; object-fit: contain; background: #fff; border-radius: 6px; cursor: zoom-in; }
+.viewer-body.zoomed { place-items: start; }
+.viewer-body.zoomed img { max-width: none; max-height: none; width: 200%; cursor: zoom-out; }
+.viewer-body iframe { width: 100%; height: 100%; border: 0; background: #fff; border-radius: 6px; }
+.viewer-hint { text-align: center; color: rgba(255,255,255,.7); font-size: 12px; padding: 6px 12px 12px; }
+
+.tray { display: flex; flex-direction: column; gap: 10px; background: var(--surface); border: 2px dashed var(--accent); border-radius: 14px; padding: 12px; }
+.tray-head { font-size: 14px; font-weight: 700; }
+.tray-head small { font-weight: 400; color: var(--muted); }
+.tray-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px; }
+.tray-item { position: relative; }
+.tray-item .thumb-btn, .tray-item .thumb-btn img, .tray-item .doc { width: 100%; aspect-ratio: 3 / 4; height: auto; max-width: 100%; }
+.tray-item .thumb-btn img, .tray-item .doc { border-radius: 10px; object-fit: cover; background: var(--bg); display: grid; place-items: center; color: var(--muted); font-size: 12px; border: 1px solid var(--line); }
+.tray-item .rm { position: absolute; top: -6px; right: -6px; width: 26px; height: 26px; border-radius: 99px; border: 0; background: var(--bad); color: #fff; font-size: 14px; cursor: pointer; line-height: 1; }
+.tray-item .flag { font-size: 11px; color: var(--muted); text-align: center; margin-top: 2px; }
+.tray-actions { display: flex; gap: 8px; }
+.tray-actions .ok { flex: 1; font-family: var(--font-display); font-weight: 700; font-size: 17px; background: var(--ok); color: #fff; border: 0; border-radius: 12px; padding: 14px; cursor: pointer; }
+.tray-actions .cancel { font: inherit; font-size: 15px; background: none; border: 1px solid var(--line); color: var(--fg); border-radius: 12px; padding: 0 16px; cursor: pointer; }
+.tray-actions button:disabled { opacity: .5; cursor: default; }
+.send.secondary { background: var(--surface); color: var(--fg); border: 2px solid var(--accent); font-size: 16px; padding: 12px; }
+.tray-item .fix { display: block; width: 100%; margin-top: 4px; font: inherit; font-size: 12px; padding: 5px 0; border-radius: 8px; border: 1px solid var(--accent); background: var(--surface); color: var(--fg); cursor: pointer; }
+.tray-item .fix:disabled { opacity: .5; cursor: default; }
+/* Corner editor: a dark full-screen stage in both themes so the receipt stands out */
+.editor { position: fixed; inset: 0; z-index: 60; background: #111; display: flex; flex-direction: column;
+  padding: env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px); }
+.editor-tip { color: #fff; font-size: 14px; padding: 10px 14px; text-align: center; }
+.editor-stage { flex: 1; position: relative; overflow: hidden; touch-action: none; }
+.editor-stage canvas.photo { position: absolute; }
+.editor-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.handle { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 99px; border: 3px solid #ff6d01; background: rgba(255,109,1,.18); touch-action: none; cursor: grab; }
+.handle::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 99px; background: #ff6d01; }
+.loupe { position: absolute; width: 120px; height: 120px; border-radius: 99px; border: 3px solid #fff; pointer-events: none; box-shadow: 0 2px 10px rgba(0,0,0,.5); }
+.editor-actions { display: flex; gap: 8px; padding: 10px 14px 14px; }
+.editor-actions button { font: inherit; font-size: 15px; border-radius: 12px; padding: 12px 14px; cursor: pointer; border: 1px solid #555; background: #222; color: #fff; }
+.editor-actions .go { flex: 1; font-weight: 700; background: #2f8a4c; border: 0; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>HAITECH <span>收据箱</span></h1>
+    <p class="sub">拍照上传，自动整理给财务</p>
+  </header>
+
+  <div class="notice" id="notice" hidden></div>
+
+  <section class="auth" id="auth">
+    <p id="auth-msg">请先用老师的 Gmail 登入</p>
+    <div id="g-btn"></div>
+    <p class="who" id="who" hidden></p>
+    <button class="link" id="signout" type="button" hidden>换账号 / 退出</button>
+  </section>
+
+  <section class="thread" id="thread" aria-live="polite">
+    <div class="history-head" id="history-head" hidden><span>这部机最近上传的收据（点缩图看大图）</span><button type="button" id="clear-history">清除记录</button></div>
+    <p class="empty" id="empty">还没有上传。按下面的橙色按钮选照片，确认后再按「确定上传」。上传后点缩图就能看大图。</p>
+  </section>
+
+  <div class="composer">
+    <div class="chips" role="group" aria-label="分类">
+      <button class="chip" type="button" data-cat="" aria-pressed="true" id="cat-auto">不确定</button>
+      <button class="chip" type="button" data-cat="一般" aria-pressed="false" id="cat-general">一般</button>
+      <button class="chip club" type="button" data-cat="Club" aria-pressed="false" id="cat-club">Club</button>
+      <button class="chip camp" type="button" data-cat="Camp" aria-pressed="false" id="cat-camp">Camp</button>
+    </div>
+    <div class="toggle">
+      <label for="scan"><input id="scan" type="checkbox" checked> 扫描模式：自动找收据、裁切、拉正、变白，存成 PDF</label>
+    </div>
+    <div class="row">
+      <input id="note" type="text" maxlength="80" placeholder="备注（可不填），例如：Saga 换轮胎" autocomplete="off">
+      <button class="mic" id="mic" type="button" aria-label="讲话输入备注">🎤</button>
+    </div>
+    <p class="voice-status" id="voice-status">按 🎤 讲话，讲完自动填进备注。讲到「生活营 / camp」「兴趣班 / club」「一般」会自动选分类。</p>
+        <div class="tray" id="tray" hidden>
+      <div class="tray-head" id="tray-head"></div>
+      <div class="tray-grid" id="tray-grid"></div>
+      <div class="tray-actions">
+        <button class="cancel" id="tray-cancel" type="button">全部取消</button>
+        <button class="ok" id="tray-ok" type="button">确定上传</button>
+      </div>
+    </div>
+    <button class="send" id="send" type="button" disabled>📷 选收据照片</button>
+    <input id="picker" type="file" accept="image/*,application/pdf" multiple hidden>
+    <p class="hint" id="hint">选好照片会先放在上面给你看，裁得不对就按「✂️ 调整四角」把 4 个角拖到收据的角，再按「确定上传」才会交给财务。</p>
+  </div>
+</div>
+
+
+<div class="viewer" id="viewer" hidden role="dialog" aria-modal="true" aria-label="查看收据">
+  <div class="viewer-bar">
+    <span class="vt" id="viewer-title"></span>
+    <button type="button" id="viewer-close">关闭 ✕</button>
+  </div>
+  <div class="viewer-body" id="viewer-body"></div>
+  <p class="viewer-hint" id="viewer-hint">点一下图片放大，再点一下缩回。</p>
+</div>
+
+<div class="editor" id="editor" hidden role="dialog" aria-modal="true" aria-label="调整收据四角">
+  <div class="editor-tip">把 4 个橙色圆圈拖到收据的 4 个角，要包住整张收据</div>
+  <div class="editor-stage" id="ed-stage">
+    <canvas class="photo" id="ed-photo"></canvas>
+    <svg id="ed-svg"><polygon id="ed-poly" fill="rgba(255,109,1,.12)" stroke="#ff6d01" stroke-width="2"/></svg>
+    <div class="handle" data-i="0"></div><div class="handle" data-i="1"></div><div class="handle" data-i="2"></div><div class="handle" data-i="3"></div>
+    <canvas class="loupe" id="ed-loupe" width="120" height="120" hidden></canvas>
+  </div>
+  <div class="editor-actions">
+    <button type="button" id="ed-cancel">取消</button>
+    <button type="button" id="ed-full">用整张</button>
+    <button type="button" class="go" id="ed-ok">✓ 照这样裁</button>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+// Find the receipt (bright, low-colour paper) in a photo and return its 4 corners
+// in the coordinates of `src` (a canvas), or null when no clear paper shape is found.
+function detectQuad(src) {
+  const S = 360;
+  const sc = Math.min(1, S / Math.max(src.width, src.height));
+  const w = Math.max(8, Math.round(src.width * sc)), h = Math.max(8, Math.round(src.height * sc));
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const cx = c.getContext("2d"); cx.drawImage(src, 0, 0, w, h);
+  const p = cx.getImageData(0, 0, w, h).data;
+  const N = w * h;
+  let sc0 = new Float32Array(N);
+  for (let i = 0, j = 0; j < N; i += 4, j++) {
+    const r = p[i], g = p[i + 1], b = p[i + 2];
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+    sc0[j] = gray - 0.7 * (mx - mn);
+  }
+  const blur = (a, rad) => {
+    const t = new Float32Array(N), o = new Float32Array(N);
+    for (let y = 0; y < h; y++) { let s = 0, n = 0;
+      for (let x = -rad; x < w + rad; x++) {
+        if (x + rad < w) { s += a[y * w + x + rad]; n++; }
+        if (x - rad - 1 >= 0) { s -= a[y * w + x - rad - 1]; n--; }
+        if (x >= 0 && x < w) t[y * w + x] = s / n; } }
+    for (let x = 0; x < w; x++) { let s = 0, n = 0;
+      for (let y = -rad; y < h + rad; y++) {
+        if (y + rad < h) { s += t[(y + rad) * w + x]; n++; }
+        if (y - rad - 1 >= 0) { s -= t[(y - rad - 1) * w + x]; n--; }
+        if (y >= 0 && y < h) o[y * w + x] = s / n; } }
+    return o;
+  };
+  sc0 = blur(sc0, 2);
+  // Otsu threshold
+  const hist = new Array(256).fill(0);
+  for (let j = 0; j < N; j++) hist[Math.max(0, Math.min(255, Math.round(sc0[j])))]++;
+  let sum = 0; for (let t = 0; t < 256; t++) sum += t * hist[t];
+  let sB = 0, wB = 0, best = 0, thr = 128;
+  for (let t = 0; t < 256; t++) {
+    wB += hist[t]; if (!wB) continue; const wF = N - wB; if (!wF) break;
+    sB += t * hist[t]; const mB = sB / wB, mF = (sum - sB) / wF;
+    const v = wB * wF * (mB - mF) * (mB - mF); if (v > best) { best = v; thr = t; }
+  }
+  // separable square max/min filter (fast dilate / erode)
+  const morph = (a, grow, r) => {
+    const t = new Uint8Array(N), o = new Uint8Array(N), edge = grow ? 0 : 1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let v = grow ? 0 : 1;
+      for (let d = -r; d <= r; d++) { const xx = x + d; const q = xx < 0 || xx >= w ? edge : a[y * w + xx]; if (grow ? q : !q) { v = grow ? 1 : 0; break; } }
+      t[y * w + x] = v;
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let v = grow ? 0 : 1;
+      for (let d = -r; d <= r; d++) { const yy = y + d; const q = yy < 0 || yy >= h ? edge : t[yy * w + x]; if (grow ? q : !q) { v = grow ? 1 : 0; break; } }
+      o[y * w + x] = v;
+    }
+    return o;
+  };
+  const area = (z) => Math.abs(z.reduce((s, a, i) => { const b = z[(i + 1) % 4]; return s + a[0] * b[1] - b[0] * a[1]; }, 0)) / 2;
+  const tryThr = (thr) => {
+    let m = new Uint8Array(N);
+    for (let j = 0; j < N; j++) m[j] = sc0[j] > thr ? 1 : 0;
+    m = morph(morph(m, true, 3), false, 3);   // close: fill text and folds
+    m = morph(morph(m, false, 2), true, 2);   // open: cut thin bridges to the background
+    // largest connected component
+    const lab = new Int32Array(N).fill(-1); const stack = new Int32Array(N);
+    let bestId = -1, bestSize = 0, id = 0, bestTouch = 0;
+    for (let s = 0; s < N; s++) {
+      if (!m[s] || lab[s] >= 0) continue;
+      let top = 0, size = 0; stack[top++] = s; lab[s] = id;
+      let tl = 0, tr = 0, tt = 0, tb = 0;
+      while (top) {
+        const k = stack[--top]; size++;
+        const x = k % w, y = (k / w) | 0;
+        if (x === 0) tl = 1; if (x === w - 1) tr = 1; if (y === 0) tt = 1; if (y === h - 1) tb = 1;
+        if (x > 0 && m[k - 1] && lab[k - 1] < 0) { lab[k - 1] = id; stack[top++] = k - 1; }
+        if (x < w - 1 && m[k + 1] && lab[k + 1] < 0) { lab[k + 1] = id; stack[top++] = k + 1; }
+        if (y > 0 && m[k - w] && lab[k - w] < 0) { lab[k - w] = id; stack[top++] = k - w; }
+        if (y < h - 1 && m[k + w] && lab[k + w] < 0) { lab[k + w] = id; stack[top++] = k + w; }
+      }
+      if (size > bestSize) { bestSize = size; bestId = id; bestTouch = tl + tr + tt + tb; }
+      id++;
+    }
+    const frac = bestSize / N;
+    if (bestId < 0 || frac < 0.06) return null;
+    if (frac > 0.9 && bestTouch >= 3) return null;
+    // boundary points -> convex hull
+    const pts = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x; if (lab[k] !== bestId) continue;
+      if (x === 0 || y === 0 || x === w - 1 || y === h - 1 || lab[k - 1] !== bestId || lab[k + 1] !== bestId || lab[k - w] !== bestId || lab[k + w] !== bestId) pts.push([x, y]);
+    }
+    pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const lo = [], up = [];
+    for (const q of pts) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+    for (let i = pts.length - 1; i >= 0; i--) { const q = pts[i]; while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+    const hull = lo.slice(0, -1).concat(up.slice(0, -1));
+    if (hull.length < 4) return null;
+    // corners = extreme hull points along the diagonals, tried at several tilts; keep the biggest
+    let q = null, qa = -1;
+    for (let deg = -44; deg <= 44; deg += 2) {
+      const t = deg * Math.PI / 180, co = Math.cos(t), si = Math.sin(t);
+      const r = (p) => [p[0] * co + p[1] * si, -p[0] * si + p[1] * co];
+      const ext = (f) => hull.reduce((a, b) => (f(r(b)) > f(r(a)) ? b : a));
+      const z = [ext((p) => -p[0] - p[1]), ext((p) => p[0] - p[1]), ext((p) => p[0] + p[1]), ext((p) => -p[0] + p[1])];
+      const a = area(z);
+      if (a > qa) { qa = a; q = z; }
+    }
+    const cxm = q.reduce((s, p) => s + p[0], 0) / 4, cym = q.reduce((s, p) => s + p[1], 0) / 4;
+    q.sort((a, b) => Math.atan2(a[1] - cym, a[0] - cxm) - Math.atan2(b[1] - cym, b[0] - cxm));
+    let tl = 0; q.forEach((p, i) => { if (p[0] + p[1] < q[tl][0] + q[tl][1]) tl = i; });
+    q = q.slice(tl).concat(q.slice(0, tl));
+    if (area(q) < 0.8 * bestSize || area(q) < 0.05 * N) return null;
+    return { q, qa: area(q), size: bestSize, touch: bestTouch };
+  };
+  // Sweep thresholds around Otsu; keep the biggest clean 4-cornered sheet that stays off 2+ photo edges
+  let bestR = null;
+  for (let t = Math.max(10, thr - 96); t <= Math.min(245, thr + 64); t += 8) {
+    const r = tryThr(t); if (!r) continue;
+    const fill = r.size / r.qa;
+    if (r.touch >= 2 || fill < 0.9 || fill > 1.03) continue;
+    if (!bestR || r.qa > bestR.qa) bestR = r;
+  }
+  if (!bestR) return null;
+  let q = bestR.q;
+  // A corner lost in shadow pulls the shape off-square: rebuild it from the other three
+  const ang = (z) => {
+    let worst = 0;
+    for (let i = 0; i < 4; i++) {
+      const a = z[(i + 3) % 4], b = z[i], c = z[(i + 1) % 4];
+      const v1 = [a[0] - b[0], a[1] - b[1]], v2 = [c[0] - b[0], c[1] - b[1]];
+      const cs = (v1[0] * v2[0] + v1[1] * v2[1]) / (Math.hypot(...v1) * Math.hypot(...v2) || 1);
+      worst = Math.max(worst, Math.abs(90 - Math.acos(Math.max(-1, Math.min(1, cs))) * 180 / Math.PI));
+    }
+    return worst;
+  };
+  if (ang(q) > 12) {
+    let fix = null;
+    for (let k = 0; k < 4; k++) {
+      const a = q[(k + 3) % 4], c = q[(k + 1) % 4], o = q[(k + 2) % 4];
+      const p = [a[0] + c[0] - o[0], a[1] + c[1] - o[1]];
+      if (p[0] < -0.03 * w || p[0] > 1.03 * w || p[1] < -0.03 * h || p[1] > 1.03 * h) continue;
+      const z = q.slice(); z[k] = p;
+      if (area(z) > area(q) && ang(z) < 10 && (!fix || ang(z) < ang(fix))) fix = z;
+    }
+    if (fix) q = fix;
+  }
+  const cxm = q.reduce((s, p) => s + p[0], 0) / 4, cym = q.reduce((s, p) => s + p[1], 0) / 4;
+  // grow 1.5% outward so the paper edge is not cut, then map back to src size
+  return q.map(([x, y]) => {
+    const nx = cxm + (x - cxm) * 1.025, ny = cym + (y - cym) * 1.025;
+    return [Math.max(0, Math.min(src.width, nx / sc)), Math.max(0, Math.min(src.height, ny / sc))];
+  });
+}
+
+(() => {
+  const CFG = window.APP_CONFIG || {};
+  const INLINE_LIMIT = 700 * 1024; // raw bytes; base64 must stay under the 1 MiB call limit
+
+  const $ = (id) => document.getElementById(id);
+  const thread = $("thread"), empty = $("empty"), notice = $("notice");
+  const sendBtn = $("send"), picker = $("picker"), note = $("note");
+  let category = "";
+  let fileArgs = false, signedIn = false, credential = null;
+
+  // Category chips
+  document.querySelectorAll(".chip").forEach((b) => {
+    b.addEventListener("click", () => {
+      document.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", "false"));
+      b.setAttribute("aria-pressed", "true");
+      category = b.dataset.cat;
+    });
+  });
+
+  function pickCategory(cat) {
+    const btn = document.querySelector(`.chip[data-cat="${cat}"]`);
+    if (btn) btn.click();
+  }
+  // Words in the note pick the category, so speaking "生活营" is enough
+  function categoryFromText(t) {
+    const s = t.toLowerCase();
+    if (/camp|生活营|生活營|营会|營會|kem/.test(s)) return "Camp";
+    if (/club|兴趣班|興趣班|kelab/.test(s)) return "Club";
+    if (/一般|general/.test(s)) return "一般";
+    return null;
+  }
+  note.addEventListener("input", () => {
+    const c = categoryFromText(note.value);
+    if (c !== null && c !== category) pickCategory(c);
+  });
+
+  function showNotice(html) { notice.innerHTML = html; notice.hidden = false; }
+
+  // ---------- Google sign-in (Gmail only) ----------
+  const KEY = "haitech-receipt-cred";
+  function parseJwt(t) {
+    try {
+      const b = t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+      return JSON.parse(decodeURIComponent(escape(atob(b))));
+    } catch { return null; }
+  }
+  function credValid() {
+    const p = credential && parseJwt(credential);
+    return !!(p && p.exp * 1000 > Date.now() + 30000);
+  }
+  function showSignedOut(msg) {
+    signedIn = false; credential = null;
+    try { sessionStorage.removeItem(KEY); } catch {}
+    $("auth-msg").textContent = msg || "请先用老师的 Gmail 登入";
+    $("auth-msg").hidden = false; $("g-btn").hidden = false;
+    $("who").hidden = true; $("signout").hidden = true;
+    renderTray();
+  }
+  function setSignedIn(cred) {
+    credential = cred;
+    if (!credValid()) { showSignedOut("登入过期了，请再登入一次"); return false; }
+    const p = parseJwt(cred);
+    signedIn = true;
+    try { sessionStorage.setItem(KEY, cred); } catch {}
+    $("auth-msg").hidden = true; $("g-btn").hidden = true;
+    $("who").textContent = "已登入：" + (p.name || p.email) + "（" + p.email + "）";
+    $("who").hidden = false; $("signout").hidden = false;
+    renderTray();
+    return true;
+  }
+  $("signout").addEventListener("click", () => {
+    try { if (window.google) google.accounts.id.disableAutoSelect(); } catch {}
+    showSignedOut();
+  });
+  function startGoogle() {
+    if (!CFG.CLIENT_ID || !CFG.API_URL) {
+      showNotice("<strong>这个页面还没设定完成。</strong>请联系老板。");
+      return;
+    }
+    if (!window.google || !google.accounts || !google.accounts.id) { setTimeout(startGoogle, 300); return; }
+    google.accounts.id.initialize({
+      client_id: CFG.CLIENT_ID,
+      callback: (r) => { setSignedIn(r.credential); },
+      auto_select: true,
+      cancel_on_tap_outside: false,
+    });
+    google.accounts.id.renderButton($("g-btn"), { theme: "outline", size: "large", text: "signin_with", locale: "zh_CN", width: 280 });
+    let saved = null;
+    try { saved = sessionStorage.getItem(KEY); } catch {}
+    if (saved) { credential = saved; if (credValid()) { setSignedIn(saved); return; } }
+    google.accounts.id.prompt();
+  }
+  window.addEventListener("load", startGoogle);
+
+  sendBtn.addEventListener("click", () => picker.click());
+  // Picked photos wait in the tray until the viewer presses 确定上传
+  const tray = $("tray"), trayGrid = $("tray-grid"), trayHead = $("tray-head"), trayOk = $("tray-ok"), trayCancel = $("tray-cancel");
+  let pending = [], preparing = 0, uploading = false;
+  function renderTray() {
+    trayGrid.innerHTML = "";
+    pending.forEach((it) => {
+      const box = document.createElement("div"); box.className = "tray-item";
+      const inner = it.isImage
+        ? Object.assign(document.createElement("img"), { src: it.preview, alt: "" })
+        : Object.assign(document.createElement("div"), { className: "doc", textContent: "PDF" });
+      const b = document.createElement("button"); b.type = "button"; b.className = "thumb-btn";
+      b.setAttribute("aria-label", "放大查看 " + it.file.name);
+      b.appendChild(inner);
+      b.addEventListener("click", () => openViewer(it.full.url, it.full.kind, it.file.name));
+      const rm = document.createElement("button"); rm.type = "button"; rm.className = "rm"; rm.textContent = "✕";
+      rm.setAttribute("aria-label", "不要这张");
+      rm.disabled = uploading;
+      rm.addEventListener("click", () => { pending = pending.filter((x) => x !== it); renderTray(); });
+      const flag = document.createElement("div"); flag.className = "flag";
+      flag.textContent = it.isImage ? (it.manual ? "已手动调整" : it.found ? "自动裁好" : "没找到边，整张") : "PDF";
+      box.append(b, rm, flag);
+      if (it.src) {
+        const fx = document.createElement("button"); fx.type = "button"; fx.className = "fix";
+        fx.textContent = "✂️ 调整四角"; fx.disabled = uploading;
+        fx.addEventListener("click", () => openEditor(it));
+        box.appendChild(fx);
+      }
+      trayGrid.appendChild(box);
+    });
+    const n = pending.length;
+    tray.hidden = n === 0 && preparing === 0;
+    trayHead.textContent = "";
+    trayHead.append("已选 " + n + " 张，还没上传 ");
+    const sm = document.createElement("small");
+    sm.textContent = preparing ? "（还在处理 " + preparing + " 张…）" : "点照片放大看；裁得不对就按「✂️ 调整四角」";
+    trayHead.appendChild(sm);
+    trayOk.textContent = uploading ? "上传中…" : "✓ 确定上传" + (n ? "（" + n + " 张）" : "");
+    trayOk.disabled = uploading || !n || preparing > 0 || !signedIn;
+    trayCancel.disabled = uploading;
+    sendBtn.textContent = n || preparing ? "➕ 再加照片" : "📷 选收据照片";
+    sendBtn.classList.toggle("secondary", !!(n || preparing));
+    sendBtn.disabled = uploading || !signedIn;
+  }
+  picker.addEventListener("change", async () => {
+    const files = Array.from(picker.files || []);
+    picker.value = "";
+    if (!files.length) return;
+    preparing += files.length; renderTray();
+    for (const f of files) {
+      try { pending.push(await prepareFile(f)); } catch { /* skip unreadable file */ }
+      preparing--; renderTray();
+    }
+  });
+  trayCancel.addEventListener("click", () => { pending = []; renderTray(); });
+  trayOk.addEventListener("click", async () => {
+    if (!pending.length || !signedIn) return;
+    uploading = true; renderTray();
+    const items = pending.slice();
+    const when = new Date();
+    for (let i = 0; i < items.length; i++) {
+      await uploadItem(items[i], when, items.length > 1 ? i + 1 : 0);
+      pending = pending.filter((x) => x !== items[i]); renderTray();
+    }
+    uploading = false; note.value = ""; renderTray();
+  });
+
+  function pad(n) { return String(n).padStart(2, "0"); }
+  function stamp(d) {
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+  }
+  function cleanNote(s) { return s.replace(/[\\/:*?"<>|\n\r\t]/g, " ").trim().slice(0, 60); }
+
+  // ---------- Viewer: tap a thumbnail to see the full receipt ----------
+  const viewer = $("viewer"), vBody = $("viewer-body"), vTitle = $("viewer-title"), vHint = $("viewer-hint");
+  function openViewer(url, kind, title) {
+    vBody.innerHTML = ""; vBody.classList.remove("zoomed");
+    vTitle.textContent = title || "";
+    if (kind === "pdf") {
+      const f = document.createElement("iframe"); f.src = url; f.title = title || "收据";
+      vBody.appendChild(f); vHint.textContent = "PDF 收据。看不到的话，请到 财务打开。";
+    } else {
+      const im = document.createElement("img"); im.src = url; im.alt = title || "收据";
+      im.addEventListener("click", () => vBody.classList.toggle("zoomed"));
+      vBody.appendChild(im); vHint.textContent = "点一下图片放大，再点一下缩回。";
+    }
+    viewer.hidden = false; $("viewer-close").focus();
+  }
+  function closeViewer() { viewer.hidden = true; vBody.innerHTML = ""; }
+  $("viewer-close").addEventListener("click", closeViewer);
+  viewer.addEventListener("click", (e) => { if (e.target === viewer || e.target === vBody) closeViewer(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !viewer.hidden) closeViewer(); });
+
+  // ---------- History on this device (IndexedDB), so receipts can be viewed after reopening ----------
+  const HIST_MAX = 60;
+  function idb() {
+    return new Promise((res, rej) => {
+      try {
+        const r = indexedDB.open("haitech-receipts", 1);
+        r.onupgradeneeded = () => r.result.createObjectStore("r", { keyPath: "id" });
+        r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+      } catch (e) { rej(e); }
+    });
+  }
+  async function histPut(rec) {
+    try {
+      const db = await idb();
+      await new Promise((res) => { const t = db.transaction("r", "readwrite"); t.objectStore("r").put(rec); t.oncomplete = res; t.onerror = res; });
+      const all = await histAll();
+      if (all.length > HIST_MAX) {
+        const t = db.transaction("r", "readwrite");
+        all.slice(0, all.length - HIST_MAX).forEach((x) => t.objectStore("r").delete(x.id));
+      }
+    } catch { /* storage not available: viewing still works for this visit */ }
+  }
+  async function histAll() {
+    try {
+      const db = await idb();
+      return await new Promise((res) => {
+        const q = db.transaction("r").objectStore("r").getAll();
+        q.onsuccess = () => res((q.result || []).sort((a, b) => a.id - b.id)); q.onerror = () => res([]);
+      });
+    } catch { return []; }
+  }
+  async function histClear() {
+    try { const db = await idb(); db.transaction("r", "readwrite").objectStore("r").clear(); } catch {}
+  }
+  $("clear-history").addEventListener("click", async () => {
+    await histClear();
+    thread.querySelectorAll(".bubble").forEach((b) => b.remove());
+    $("history-head").hidden = true; empty.hidden = false;
+  });
+
+  function addBubble(file, previewUrl, cat, full) {
+    empty.hidden = true; $("history-head").hidden = false;
+    const el = document.createElement("div");
+    el.className = "bubble";
+    let thumb;
+    const viewUrl = (full && full.url) || previewUrl;
+    const viewKind = (full && full.kind) || "img";
+    const inner = previewUrl
+      ? Object.assign(document.createElement("img"), { src: previewUrl, alt: "" })
+      : Object.assign(document.createElement("div"), { className: "doc", textContent: "PDF" });
+    if (viewUrl) {
+      thumb = document.createElement("button");
+      thumb.type = "button"; thumb.className = "thumb-btn";
+      thumb.setAttribute("aria-label", "放大查看 " + file.name);
+      thumb.appendChild(inner);
+      thumb.addEventListener("click", () => openViewer(viewUrl, viewKind, file.name));
+    } else thumb = inner;
+    const meta = document.createElement("div"); meta.className = "meta";
+    const name = document.createElement("div"); name.className = "name";
+    if (cat) {
+      const t = document.createElement("span");
+      t.className = "tag " + (cat === "Club" ? "club" : cat === "Camp" ? "camp" : "");
+      t.textContent = cat; name.appendChild(t);
+    }
+    name.appendChild(document.createTextNode(file.name));
+    const state = document.createElement("div"); state.className = "state"; state.textContent = "上传中…";
+    meta.append(name, state); el.append(thumb, meta);
+    thread.appendChild(el);
+    el.scrollIntoView({ block: "end", behavior: "smooth" });
+    return state;
+  }
+
+  // Show receipts saved on this device earlier
+  (async () => {
+    const all = await histAll();
+    for (const r of all) {
+      const url = URL.createObjectURL(r.blob);
+      const st = addBubble({ name: r.title }, r.kind === "pdf" ? null : url, r.cat, { url, kind: r.kind });
+      st.textContent = r.ok ? "✓ 已交给财务" : "上传失败过"; st.className = "state " + (r.ok ? "ok" : "bad");
+    }
+  })();
+
+  // Shrink photos so a receipt stays readable but the upload is small
+  async function compressImage(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((res, rej) => {
+        const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url;
+      });
+      let maxSide = 2000, quality = 0.85, blob = null;
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+        const w = Math.round(img.naturalWidth * scale), h = Math.round(img.naturalHeight * scale);
+        const c = document.createElement("canvas"); c.width = w; c.height = h;
+        const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
+        blob = await new Promise((r) => c.toBlob(r, "image/jpeg", quality));
+        if (!blob) break;
+        if (fileArgs || blob.size <= INLINE_LIMIT) break;
+        maxSide = Math.round(maxSide * 0.8); quality = Math.max(0.6, quality - 0.07);
+      }
+      return blob;
+    } finally { URL.revokeObjectURL(url); }
+  }
+
+  function toBase64(blob) {
+    return new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(String(r.result).split(",")[1] || "");
+      r.onerror = rej; r.readAsDataURL(blob);
+    });
+  }
+
+  function errorText(e) {
+    const m = String((e && e.message) || e || "");
+    if (/not_allowed|不在名单/.test(m)) return "这个 Gmail 还没有加入老师名单，请联系老板";
+    if (/token|expired|登入/.test(m)) return "登入过期了，请重新登入后再上传";
+    if (/Failed to fetch|NetworkError|Load failed/.test(m)) return "网络不通，请检查网络后再按一次上传";
+    return "上传失败：" + m.slice(0, 120);
+  }
+
+    // ---------- Voice (speech to text in the note box) ----------
+  const micBtn = $("mic"), voiceStatus = $("voice-status");
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null, listening = false;
+  function setVoiceStatus(text, kind) {
+    voiceStatus.textContent = text;
+    voiceStatus.className = "voice-status" + (kind ? " " + kind : "");
+  }
+  if (!SR) {
+    micBtn.hidden = true;
+    setVoiceStatus("这个浏览器不能语音转文字，请用手机键盘上的 🎤 讲话，或直接打字。");
+  }
+  micBtn.addEventListener("click", () => {
+    if (!SR) return;
+    if (listening && rec) { rec.stop(); return; }
+    try {
+      rec = new SR();
+      rec.lang = "zh-CN";
+      rec.interimResults = true;
+      rec.continuous = false;
+      const before = note.value ? note.value.trim() + " " : "";
+      rec.onstart = () => { listening = true; micBtn.classList.add("listening"); setVoiceStatus("在听…讲完会自动停。再按一次 🎤 也可以停。"); };
+      rec.onresult = (ev) => {
+        let text = "";
+        for (let i = 0; i < ev.results.length; i++) text += ev.results[i][0].transcript;
+        note.value = (before + text).slice(0, 80);
+        note.dispatchEvent(new Event("input"));
+      };
+      rec.onerror = (ev) => {
+        if (ev.error === "no-speech") setVoiceStatus("没听到声音，再按 🎤 试一次。", "warn");
+        else if (ev.error === "not-allowed" || ev.error === "service-not-allowed" || ev.error === "audio-capture") setVoiceStatus("没有允许用麦克风。请用手机键盘上的 🎤，或直接打字。", "warn");
+        else setVoiceStatus("语音转文字出错（" + ev.error + "），再按 🎤 试一次。", "warn");
+      };
+      rec.onend = () => {
+        listening = false; micBtn.classList.remove("listening");
+        if (note.value.trim() && !voiceStatus.classList.contains("warn")) {
+          setVoiceStatus("✓ 已填进备注" + (category ? "，分类：" + category : "") + "。现在选收据照片，再按「确定上传」。", "ok");
+        }
+      };
+      rec.start();
+    } catch {
+      setVoiceStatus("这个浏览器不能语音转文字，请直接打字。", "warn");
+    }
+  });
+
+  // ---------- Scan mode ----------
+  function loadImage(file) {
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(file);
+      const i = new Image();
+      i.onload = () => { URL.revokeObjectURL(url); res(i); };
+      i.onerror = (e) => { URL.revokeObjectURL(url); rej(e); };
+      i.src = url;
+    });
+  }
+  function imageToCanvas(img, maxSide) {
+    const s = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+    const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    return c;
+  }
+
+  // Solve the 8 unknowns of a perspective transform from dest rect to source quad
+  function homography(W, H, q) {
+    const d = [[0, 0], [W, 0], [W, H], [0, H]];
+    const A = [], b = [];
+    for (let i = 0; i < 4; i++) {
+      const [u, v] = d[i], [x, y] = q[i];
+      A.push([u, v, 1, 0, 0, 0, -u * x, -v * x]); b.push(x);
+      A.push([0, 0, 0, u, v, 1, -u * y, -v * y]); b.push(y);
+    }
+    for (let c = 0; c < 8; c++) {
+      let p = c;
+      for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+      [A[c], A[p]] = [A[p], A[c]]; [b[c], b[p]] = [b[p], b[c]];
+      for (let r = 0; r < 8; r++) {
+        if (r === c) continue;
+        const f = A[r][c] / A[c][c];
+        for (let k = c; k < 8; k++) A[r][k] -= f * A[c][k];
+        b[r] -= f * b[c];
+      }
+    }
+    return b.map((v, i) => v / A[i][i]);
+  }
+
+  function warp(src, q) {
+    const dist = (a, c) => Math.hypot(a[0] - c[0], a[1] - c[1]);
+    let W = Math.max(dist(q[0], q[1]), dist(q[3], q[2]));
+    let H = Math.max(dist(q[0], q[3]), dist(q[1], q[2]));
+    const s = Math.min(1, 2000 / Math.max(W, H));
+    W = Math.max(1, Math.round(W * s)); H = Math.max(1, Math.round(H * s));
+    const [a, b2, c, d, e, f, g, h] = homography(W, H, q);
+    const sw = src.width, sh = src.height;
+    const sd = src.getContext("2d").getImageData(0, 0, sw, sh).data;
+    const out = document.createElement("canvas"); out.width = W; out.height = H;
+    const octx = out.getContext("2d");
+    const od = octx.createImageData(W, H);
+    for (let v = 0; v < H; v++) {
+      for (let u = 0; u < W; u++) {
+        const den = g * u + h * v + 1;
+        const x = (a * u + b2 * v + c) / den, y = (d * u + e * v + f) / den;
+        const x0 = Math.max(0, Math.min(sw - 2, Math.floor(x))), y0 = Math.max(0, Math.min(sh - 2, Math.floor(y)));
+        const fx = Math.max(0, Math.min(1, x - x0)), fy = Math.max(0, Math.min(1, y - y0));
+        const i00 = (y0 * sw + x0) * 4, i10 = i00 + 4, i01 = i00 + sw * 4, i11 = i01 + 4;
+        const o = (v * W + u) * 4;
+        for (let ch = 0; ch < 3; ch++) {
+          od.data[o + ch] = (sd[i00 + ch] * (1 - fx) + sd[i10 + ch] * fx) * (1 - fy) + (sd[i01 + ch] * (1 - fx) + sd[i11 + ch] * fx) * fy;
+        }
+        od.data[o + 3] = 255;
+      }
+    }
+    octx.putImageData(od, 0, 0);
+    return out;
+  }
+
+  // Whiten the paper, remove shadows, darken the ink
+  function enhance(cv) {
+    const W = cv.width, H = cv.height, ctx = cv.getContext("2d");
+    const img = ctx.getImageData(0, 0, W, H), p = img.data;
+    const gray = new Float32Array(W * H);
+    for (let i = 0, j = 0; i < p.length; i += 4, j++) gray[j] = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2];
+    // Background estimate: shrink a lot, then scale back up (smooths away the text)
+    const small = document.createElement("canvas");
+    small.width = Math.max(2, Math.round(W / 24)); small.height = Math.max(2, Math.round(H / 24));
+    const sctx = small.getContext("2d"); sctx.imageSmoothingQuality = "high";
+    sctx.drawImage(cv, 0, 0, small.width, small.height);
+    // Take the brightest neighbour (3x3), so dark text does not pull the paper level down
+    const sw = small.width, sh = small.height, sImg = sctx.getImageData(0, 0, sw, sh), sp = sImg.data, sCopy = new Uint8ClampedArray(sp);
+    for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
+      const o = (y * sw + x) * 4;
+      for (let ch = 0; ch < 3; ch++) {
+        let m = 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const xx = Math.min(sw - 1, Math.max(0, x + dx)), yy = Math.min(sh - 1, Math.max(0, y + dy));
+          m = Math.max(m, sCopy[(yy * sw + xx) * 4 + ch]);
+        }
+        sp[o + ch] = m;
+      }
+    }
+    sctx.putImageData(sImg, 0, 0);
+    const big = document.createElement("canvas"); big.width = W; big.height = H;
+    const bctx = big.getContext("2d"); bctx.imageSmoothingEnabled = true; bctx.imageSmoothingQuality = "high";
+    bctx.drawImage(small, 0, 0, W, H);
+    const bg = bctx.getImageData(0, 0, W, H).data;
+    // ratio of each pixel to the paper around it: 1 = paper, lower = ink
+    const ratio = new Float32Array(W * H), hist = new Uint32Array(400);
+    for (let i = 0, j = 0; i < p.length; i += 4, j++) {
+      const back = Math.max(40, 0.299 * bg[i] + 0.587 * bg[i + 1] + 0.114 * bg[i + 2]);
+      const r = gray[j] / back;
+      ratio[j] = r; hist[Math.max(0, Math.min(399, Math.round(r * 200)))]++;
+    }
+    // Stretch between the darkest ink and the paper level of THIS receipt, so faded thermal print still turns black
+    const pct = (q) => { const goal = q * W * H; let acc = 0; for (let k = 0; k < 400; k++) { acc += hist[k]; if (acc >= goal) return k / 200; } return 2; };
+    const lo = pct(0.005), hi = Math.max(lo + 0.02, pct(0.88));
+    for (let i = 0, j = 0; i < p.length; i += 4, j++) {
+      const v = Math.max(0, Math.min(1, (ratio[j] - lo) / (hi - lo)));
+      const val = v > 0.92 ? 255 : Math.pow(v, 1.8) * 255;
+      p[i] = p[i + 1] = p[i + 2] = val;
+    }
+    ctx.putImageData(img, 0, 0);
+    return cv;
+  }
+
+  function canvasToJpeg(cv, q) { return new Promise((r) => cv.toBlob(r, "image/jpeg", q)); }
+
+  async function makePdf(cv) {
+    let q = fileArgs ? 0.92 : 0.85, jpg = await canvasToJpeg(cv, q);
+    while (!fileArgs && jpg && jpg.size > INLINE_LIMIT * 0.9 && q > 0.5) { q -= 0.1; jpg = await canvasToJpeg(cv, q); }
+    if (!window.jspdf || !window.jspdf.jsPDF) return { blob: jpg, type: "image/jpeg", ext: "jpg" };
+    const dataUrl = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(jpg); });
+    const wmm = 210, hmm = wmm * cv.height / cv.width;
+    const pdf = new window.jspdf.jsPDF({ unit: "mm", format: [wmm, hmm], orientation: hmm >= wmm ? "portrait" : "landscape" });
+    pdf.addImage(dataUrl, "JPEG", 0, 0, wmm, hmm);
+    return { blob: pdf.output("blob"), type: "application/pdf", ext: "pdf" };
+  }
+
+  // Find the receipt automatically, straighten it and whiten it. No dragging needed.
+  async function scanImage(file) {
+    const img = await loadImage(file);
+    const src = imageToCanvas(img, 2400);
+    let quad = null;
+    try { quad = detectQuad(src); } catch { quad = null; }
+    const flat = quad ? warp(src, quad) : imageToCanvas(img, 2000);
+    enhance(flat);
+    const previewBlob = await canvasToJpeg(flat, 0.82);
+    const preview = URL.createObjectURL(previewBlob);
+    return { ...(await makePdf(flat)), preview, previewBlob, found: !!quad, src, quad };
+  }
+
+  // Crop / compress one picked file, without uploading it yet
+  async function prepareFile(file) {
+    const isImage = file.type.startsWith("image/");
+    let blob = file, type = file.type || "application/octet-stream", ext = (file.name.split(".").pop() || "bin").toLowerCase();
+    let preview = null, found = true, viewBlob = null, src = null, quad = null;
+    if (isImage && $("scan").checked) {
+      let scanned = null;
+      try { scanned = await scanImage(file); } catch { scanned = null; }
+      if (scanned) { blob = scanned.blob; type = scanned.type; ext = scanned.ext; preview = scanned.preview; viewBlob = scanned.previewBlob; found = scanned.found; src = scanned.src; quad = scanned.quad; }
+    }
+    if (isImage && !preview) {
+      try {
+        const small = await compressImage(file);
+        if (small) { blob = small; type = "image/jpeg"; ext = "jpg"; }
+      } catch { /* keep original */ }
+      preview = URL.createObjectURL(blob);
+      viewBlob = blob;
+    }
+    let full, histBlob, histKind = "img";
+    if (viewBlob) { full = { url: preview, kind: "img" }; histBlob = viewBlob; }
+    else { full = { url: URL.createObjectURL(file), kind: /pdf/.test(type) ? "pdf" : "img" }; histBlob = file; histKind = full.kind; }
+    return { file, isImage, blob, type, ext, preview, found, full, histBlob, histKind, src, quad, manual: false };
+  }
+
+  // ---------- Corner editor: drag the 4 corners onto the receipt, then re-crop ----------
+  async function applyQuad(it, q) {
+    const flat = warp(it.src, q);
+    enhance(flat);
+    const previewBlob = await canvasToJpeg(flat, 0.82);
+    const preview = URL.createObjectURL(previewBlob);
+    const out = await makePdf(flat);
+    Object.assign(it, { blob: out.blob, type: out.type, ext: out.ext, preview, found: true, manual: true, quad: q,
+      full: { url: preview, kind: "img" }, histBlob: previewBlob, histKind: "img" });
+  }
+  const editor = $("editor"), stage = $("ed-stage"), photo = $("ed-photo"), poly = $("ed-poly"), loupe = $("ed-loupe");
+  const handles = Array.from(editor.querySelectorAll(".handle"));
+  let edItem = null, edPts = null, edScale = 1, edOff = [0, 0];
+  const fullQuad = (c) => [[0, 0], [c.width, 0], [c.width, c.height], [0, c.height]];
+  const toScreen = (p) => [edOff[0] + p[0] * edScale, edOff[1] + p[1] * edScale];
+  function drawEditor() {
+    const s = edPts.map(toScreen);
+    poly.setAttribute("points", s.map((p) => p[0] + "," + p[1]).join(" "));
+    handles.forEach((hd, i) => { hd.style.left = s[i][0] + "px"; hd.style.top = s[i][1] + "px"; });
+  }
+  function layoutEditor() {
+    const r = stage.getBoundingClientRect(), pad = 26, src = edItem.src;
+    edScale = Math.min((r.width - 2 * pad) / src.width, (r.height - 2 * pad) / src.height);
+    const w = src.width * edScale, h = src.height * edScale;
+    edOff = [(r.width - w) / 2, (r.height - h) / 2];
+    photo.width = Math.max(1, Math.round(w)); photo.height = Math.max(1, Math.round(h));
+    photo.style.left = edOff[0] + "px"; photo.style.top = edOff[1] + "px";
+    photo.getContext("2d").drawImage(src, 0, 0, photo.width, photo.height);
+    drawEditor();
+  }
+  function openEditor(it) {
+    if (!it.src || uploading) return;
+    edItem = it;
+    edPts = (it.quad || fullQuad(it.src)).map((p) => p.slice());
+    editor.hidden = false;
+    requestAnimationFrame(layoutEditor);
+  }
+  function closeEditor() { editor.hidden = true; loupe.hidden = true; edItem = null; }
+  // Magnified view of the corner being dragged, so it lands exactly on the paper's corner
+  function showLoupe(i) {
+    const p = edPts[i], ctx = loupe.getContext("2d"), half = 60 / (edScale * 3);
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, 120, 120);
+    ctx.drawImage(edItem.src, p[0] - half, p[1] - half, half * 2, half * 2, 0, 0, 120, 120);
+    ctx.strokeStyle = "#ff6d01"; ctx.lineWidth = 1.5; ctx.beginPath();
+    ctx.moveTo(60, 46); ctx.lineTo(60, 74); ctx.moveTo(46, 60); ctx.lineTo(74, 60); ctx.stroke();
+    const r = stage.getBoundingClientRect(), sp = toScreen(p);
+    loupe.style.left = (sp[0] < r.width / 2 ? r.width - 132 : 12) + "px";
+    loupe.style.top = (sp[1] < r.height / 2 ? r.height - 132 : 12) + "px";
+    loupe.hidden = false;
+  }
+  handles.forEach((hd, i) => {
+    hd.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      try { hd.setPointerCapture(e.pointerId); } catch {}
+      const start = [e.clientX, e.clientY], orig = edPts[i].slice();
+      const move = (ev) => {
+        const W = edItem.src.width, H = edItem.src.height;
+        edPts[i] = [Math.max(0, Math.min(W, orig[0] + (ev.clientX - start[0]) / edScale)),
+                    Math.max(0, Math.min(H, orig[1] + (ev.clientY - start[1]) / edScale))];
+        drawEditor(); showLoupe(i);
+      };
+      const up = () => {
+        hd.removeEventListener("pointermove", move); hd.removeEventListener("pointerup", up); hd.removeEventListener("pointercancel", up);
+        loupe.hidden = true;
+      };
+      hd.addEventListener("pointermove", move); hd.addEventListener("pointerup", up); hd.addEventListener("pointercancel", up);
+      showLoupe(i);
+    });
+  });
+  $("ed-cancel").addEventListener("click", closeEditor);
+  $("ed-full").addEventListener("click", () => { edPts = fullQuad(edItem.src); drawEditor(); });
+  $("ed-ok").addEventListener("click", async () => {
+    const it = edItem;
+    // put corners back in top-left, top-right, bottom-right, bottom-left order even if they were dragged past each other
+    const cx = edPts.reduce((s, p) => s + p[0], 0) / 4, cy = edPts.reduce((s, p) => s + p[1], 0) / 4;
+    let q = edPts.map((p) => p.slice()).sort((a, b) => Math.atan2(a[1] - cy, a[0] - cx) - Math.atan2(b[1] - cy, b[0] - cx));
+    let tl = 0; q.forEach((p, k) => { if (p[0] + p[1] < q[tl][0] + q[tl][1]) tl = k; });
+    q = q.slice(tl).concat(q.slice(0, tl));
+    closeEditor();
+    preparing++; renderTray();
+    try { await applyQuad(it, q); } catch { /* keep the previous crop */ }
+    preparing--; renderTray();
+  });
+  window.addEventListener("resize", () => { if (!editor.hidden && edItem) layoutEditor(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !editor.hidden) closeEditor(); });
+
+  async function uploadItem(it, when, seq) {
+    const cat = category;
+    const extra = cleanNote(note.value);
+    const base = [stamp(when) + (seq ? "-" + seq : ""), cat, extra].filter(Boolean).join(" ");
+    const { blob, type, ext, found } = it;
+    const title = `${base}.${ext}`;
+    const state = addBubble({ name: title }, it.isImage ? it.preview : null, cat, it.full);
+    const remember = (ok) => { if (it.histBlob) histPut({ id: Date.now() + Math.random(), title, cat, kind: it.histKind, ok, blob: it.histBlob }); };
+    if (!it.uploadId) it.uploadId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2);
+
+    if (blob.size > 3 * 1024 * 1024) {
+      state.textContent = "文件太大（超过 3MB），请重拍一张近一点的";
+      state.className = "state bad";
+      remember(false);
+      return;
+    }
+    if (!credValid()) {
+      state.textContent = "登入过期了，请重新登入后再上传";
+      state.className = "state bad";
+      remember(false);
+      showSignedOut("登入过期了，请再登入一次");
+      return;
+    }
+    try {
+      const data = await toBase64(blob);
+      const res = await fetch(CFG.API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ token: credential, uploadId: it.uploadId, category: cat, note: extra, mime: type, ext, scanned: !!found, data }),
+      });
+      const j = await res.json();
+      if (!j || !j.ok) throw new Error((j && j.error) || "unknown");
+      state.textContent = found ? "✓ 已自动裁好，交给财务了" : "✓ 已交给财务（没找到收据边缘，存整张）";
+      state.className = "state ok";
+      remember(true);
+    } catch (e) {
+      state.textContent = errorText(e);
+      state.className = "state bad";
+      remember(false);
+    }
+  }
+})();
+</script>
+
+
+
+</body></html>
